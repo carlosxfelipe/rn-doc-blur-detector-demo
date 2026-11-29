@@ -30,6 +30,11 @@ async function ensureCameraPermission(): Promise<boolean> {
   return granted === PermissionsAndroid.RESULTS.GRANTED;
 }
 
+function fallbackImageName(prefix: string, mimeType?: string): string {
+  if (mimeType === 'image/png') return `${prefix}.png`;
+  return `${prefix}.jpg`;
+}
+
 export async function pickGalleryImage(
   maxAnalysisDim: number,
 ): Promise<PickedMediaAsset | null> {
@@ -50,7 +55,7 @@ export async function pickGalleryImage(
 
   return {
     uri: asset.uri,
-    name: asset.fileName ?? 'galeria.jpg',
+    name: asset.fileName ?? fallbackImageName('galeria', asset.type),
     width: asset.width,
     height: asset.height,
     size: asset.fileSize,
@@ -82,7 +87,7 @@ export async function captureCameraPhoto(
 
   return {
     uri: asset.uri,
-    name: asset.fileName ?? 'camera.jpg',
+    name: asset.fileName ?? fallbackImageName('camera', asset.type),
     width: asset.width,
     height: asset.height,
     size: asset.fileSize,
