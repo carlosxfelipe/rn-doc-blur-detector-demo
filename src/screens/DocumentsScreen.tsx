@@ -91,16 +91,22 @@ interface AttachedDocument {
   sourceKind: 'image' | 'pdf';
 }
 
+interface PendingPreviewPage {
+  pageNumber: number;
+  previewUri?: string;
+  width: number;
+  height: number;
+  boundingBox: NormalizedBoundingBox | null;
+  isPageValid: boolean;
+}
+
 interface PendingPreview {
   docKey: DocumentTypeKey;
   docLabel: string;
   fileName: string;
   fileMeta: string;
   sourceKind: 'image' | 'pdf';
-  previewUri?: string;
-  imageWidth?: number;
-  imageHeight?: number;
-  boundingBox?: NormalizedBoundingBox | null;
+  pages: PendingPreviewPage[];
   approved: boolean;
   isBlurValid: boolean;
   isFramingValid: boolean;
@@ -166,6 +172,7 @@ export function DocumentsScreen() {
   const [pendingPreview, setPendingPreview] = useState<PendingPreview | null>(
     null,
   );
+  const [selectedPageIdx, setSelectedPageIdx] = useState(0);
   const [previewBoxWidth, setPreviewBoxWidth] = useState(0);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -254,6 +261,7 @@ export function DocumentsScreen() {
     releasePickedUri(activePreviewUriRef.current);
     activePreviewUriRef.current = undefined;
     setPendingPreview(null);
+    setSelectedPageIdx(0);
   }, []);
 
   const handleWebViewMessage = useCallback(
@@ -294,7 +302,22 @@ export function DocumentsScreen() {
       const isFramingValid = !failedFraming;
 
       const firstPage = analyzed.pages[0];
-      const firstFraming = analyzed.pageAnalyses[0]?.framing;
+      const pages: PendingPreviewPage[] = analyzed.pages.map((page, idx) => {
+        const pageAnalysis = analyzed.pageAnalyses[idx];
+        const framing = pageAnalysis?.framing;
+        const pageBlurOk = pageAnalysis?.status === 'sharp';
+        const pageFramingOk = !framing || framing.status === 'good';
+        return {
+          pageNumber: page.pageNumber,
+          previewUri: page.previewUri,
+          width: page.width,
+          height: page.height,
+          boundingBox: framing?.metrics.isFullPageScan
+            ? null
+            : framing?.metrics.boundingBox ?? null,
+          isPageValid: pageBlurOk && pageFramingOk,
+        };
+      });
 
       const fileMetaParts = [
         analyzed.type === 'pdf'
@@ -320,19 +343,14 @@ export function DocumentsScreen() {
         activePreviewUriRef.current = undefined;
       }
 
+      setSelectedPageIdx(0);
       setPendingPreview({
         docKey,
         docLabel,
         fileName: analyzed.name,
         fileMeta: fileMetaParts.join(' • '),
         sourceKind: analyzed.type,
-        previewUri:
-          analyzed.type === 'image' ? firstPage?.previewUri : undefined,
-        imageWidth: firstPage?.width,
-        imageHeight: firstPage?.height,
-        boundingBox: firstFraming?.metrics.isFullPageScan
-          ? null
-          : firstFraming?.metrics.boundingBox ?? null,
+        pages,
         approved: isBlurValid && isFramingValid,
         isBlurValid,
         isFramingValid,
@@ -591,16 +609,21 @@ export function DocumentsScreen() {
     setStage('intro');
   }, [clearPendingPreview]);
 
+  const safePreviewPageIdx = pendingPreview
+    ? Math.min(selectedPageIdx, Math.max(0, pendingPreview.pages.length - 1))
+    : 0;
+  const activePreviewPage = pendingPreview?.pages[safePreviewPageIdx] ?? null;
+
   const previewDimensions = useMemo(() => {
     if (
-      !pendingPreview?.imageWidth ||
-      !pendingPreview?.imageHeight ||
+      !activePreviewPage?.width ||
+      !activePreviewPage?.height ||
       previewBoxWidth <= 0
     ) {
       return null;
     }
     const innerWidth = Math.max(1, previewBoxWidth - 16);
-    const ratio = pendingPreview.imageWidth / pendingPreview.imageHeight;
+    const ratio = activePreviewPage.width / activePreviewPage.height;
     const maxH = 340;
     let width = innerWidth;
     let height = width / ratio;
@@ -609,7 +632,7 @@ export function DocumentsScreen() {
       width = height * ratio;
     }
     return { width, height };
-  }, [pendingPreview, previewBoxWidth]);
+  }, [activePreviewPage, previewBoxWidth]);
 
   const renderIntro = () => (
     <ScrollView
@@ -775,6 +798,9 @@ export function DocumentsScreen() {
     const verdictPalette = pendingPreview.approved
       ? statusColors.pass
       : statusColors.fail;
+    const activePagePalette = activePreviewPage?.isPageValid
+      ? statusColors.pass
+      : statusColors.fail;
 
     return (
       <ScrollView
@@ -791,7 +817,41 @@ export function DocumentsScreen() {
           </Text>
         </View>
 
-        {pendingPreview.sourceKind === 'image' && pendingPreview.previewUri ? (
+        {pendingPreview.pages.length > 1 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.pageChipsRow}
+          >
+            {pendingPreview.pages.map((page, idx) => {
+              const isActive = idx === safePreviewPageIdx;
+              return (
+                <Pressable
+                  key={page.pageNumber}
+                  onPress={() => setSelectedPageIdx(idx)}
+                  style={[
+                    styles.pageChip,
+                    {
+                      backgroundColor: isActive ? colors.primary : colors.card,
+                      borderColor: isActive ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.pageChipText,
+                      { color: isActive ? colors.onPrimary : colors.text },
+                    ]}
+                  >
+                    {`Pág. ${page.pageNumber}`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
+        {activePreviewPage?.previewUri ? (
           <View
             onLayout={event => {
               const nextWidth = event.nativeEvent.layout.width;
@@ -812,22 +872,24 @@ export function DocumentsScreen() {
                 }}
               >
                 <Image
-                  source={{ uri: pendingPreview.previewUri }}
+                  source={{ uri: activePreviewPage.previewUri }}
                   resizeMode="contain"
                   style={styles.previewFullImage}
                 />
-                {pendingPreview.boundingBox ? (
+                {activePreviewPage.boundingBox ? (
                   <View
                     pointerEvents="none"
                     style={[
                       styles.framingOverlay,
                       {
-                        left: `${pendingPreview.boundingBox.x * 100}%`,
-                        top: `${pendingPreview.boundingBox.y * 100}%`,
-                        width: `${pendingPreview.boundingBox.width * 100}%`,
-                        height: `${pendingPreview.boundingBox.height * 100}%`,
-                        borderColor: verdictPalette.accent,
-                        backgroundColor: verdictPalette.bg,
+                        left: `${activePreviewPage.boundingBox.x * 100}%`,
+                        top: `${activePreviewPage.boundingBox.y * 100}%`,
+                        width: `${activePreviewPage.boundingBox.width * 100}%`,
+                        height: `${
+                          activePreviewPage.boundingBox.height * 100
+                        }%`,
+                        borderColor: activePagePalette.accent,
+                        backgroundColor: activePagePalette.bg,
                       },
                     ]}
                   />
@@ -835,7 +897,7 @@ export function DocumentsScreen() {
               </View>
             ) : (
               <Image
-                source={{ uri: pendingPreview.previewUri }}
+                source={{ uri: activePreviewPage.previewUri }}
                 resizeMode="contain"
                 style={styles.previewFallbackImage}
               />
@@ -1528,6 +1590,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   previewHeaderText: { gap: 2 },
+  pageChipsRow: { gap: 8 },
+  pageChip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  pageChipText: { fontSize: 12, fontWeight: '600' },
   previewFrameCard: {
     borderRadius: 12,
     padding: 8,
