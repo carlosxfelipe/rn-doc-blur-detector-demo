@@ -1232,12 +1232,6 @@ export function DocumentsScreen() {
                   Voltar para revisão
                 </Text>
               </Pressable>
-            ) : attachedDocs[activeDoc.key] ? (
-              <Text
-                style={[styles.mutedSmall, { color: statusColors.pass.accent }]}
-              >
-                Substituindo anexo atual
-              </Text>
             ) : null}
           </View>
 
@@ -1340,42 +1334,48 @@ export function DocumentsScreen() {
           ) : null}
 
           <View style={styles.attachedList}>
-            {attachedList.map(item => (
-              <View
-                key={item.key}
-                style={[
-                  styles.attachedRow,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: statusColors.pass.accent,
-                  },
-                ]}
-              >
-                <Icon
-                  name="check-circle-outline"
-                  size={20}
-                  color={statusColors.pass.accent}
-                />
-                <View style={styles.attachedInfo}>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.fileTitle, { color: colors.text }]}
-                  >
-                    {`${item.label} — ${item.fileName}`}
-                  </Text>
-                  <Text style={[styles.mutedSmall, { color: colors.muted }]}>
-                    {item.fileMeta}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => handleSelectDocType(item.key)}
-                  style={styles.editBtn}
-                  accessibilityLabel={`Editar ${item.label}`}
+            {attachedList.map(item => {
+              const isReplacing = activeDoc?.key === item.key;
+              const accentColor = isReplacing
+                ? statusColors.warn.accent
+                : statusColors.pass.accent;
+              return (
+                <View
+                  key={item.key}
+                  style={[
+                    styles.attachedRow,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: accentColor,
+                    },
+                  ]}
                 >
-                  <Icon name="pencil-outline" size={18} color={colors.text} />
-                </Pressable>
-              </View>
-            ))}
+                  <Icon
+                    name="check-circle-outline"
+                    size={20}
+                    color={accentColor}
+                  />
+                  <View style={styles.attachedInfo}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.fileTitle, { color: colors.text }]}
+                    >
+                      {`${item.label} — ${item.fileName}`}
+                    </Text>
+                    <Text style={[styles.mutedSmall, { color: colors.muted }]}>
+                      {item.fileMeta}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => handleSelectDocType(item.key)}
+                    style={styles.editBtn}
+                    accessibilityLabel={`Editar ${item.label}`}
+                  >
+                    <Icon name="pencil-outline" size={18} color={colors.text} />
+                  </Pressable>
+                </View>
+              );
+            })}
           </View>
         </View>
       ) : null}
@@ -1534,7 +1534,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  activeDocTitle: { fontSize: 18, fontWeight: '700' },
+  activeDocTitle: { flex: 1, fontSize: 18, fontWeight: '700' },
   uploadCardsRow: { flexDirection: 'row', gap: 8 },
   uploadCard: {
     flex: 1,
