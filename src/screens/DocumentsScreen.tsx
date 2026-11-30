@@ -110,6 +110,7 @@ interface PendingPreview {
   approved: boolean;
   isBlurValid: boolean;
   isFramingValid: boolean;
+  hasFramingWarning: boolean;
   blurMessage: string;
   framingMessage: string;
 }
@@ -297,16 +298,23 @@ export function DocumentsScreen() {
       const isBlurValid = analyzed.summary.status === 'sharp';
       const failedBlur = analyzed.pageAnalyses.find(p => p.status !== 'sharp');
       const failedFraming = analyzed.pageAnalyses.find(
-        p => p.framing && p.framing.status !== 'good',
+        p =>
+          p.framing &&
+          (p.framing.status === 'poor' || p.framing.status === 'insufficient'),
+      )?.framing;
+      const warnFraming = analyzed.pageAnalyses.find(
+        p => p.framing && p.framing.status === 'warning',
       )?.framing;
       const isFramingValid = !failedFraming;
+      const hasFramingWarning = isFramingValid && Boolean(warnFraming);
 
       const firstPage = analyzed.pages[0];
       const pages: PendingPreviewPage[] = analyzed.pages.map((page, idx) => {
         const pageAnalysis = analyzed.pageAnalyses[idx];
         const framing = pageAnalysis?.framing;
         const pageBlurOk = pageAnalysis?.status === 'sharp';
-        const pageFramingOk = !framing || framing.status === 'good';
+        const pageFramingOk =
+          !framing || framing.status === 'good' || framing.status === 'warning';
         return {
           pageNumber: page.pageNumber,
           previewUri: page.previewUri,
@@ -354,12 +362,15 @@ export function DocumentsScreen() {
         approved: isBlurValid && isFramingValid,
         isBlurValid,
         isFramingValid,
+        hasFramingWarning,
         blurMessage: isBlurValid
           ? 'Aprovada'
           : failedBlur?.reason ?? analyzed.summary.label,
-        framingMessage: isFramingValid
-          ? 'Aprovado'
-          : failedFraming?.reason ?? 'Enquadramento inadequado.',
+        framingMessage: !isFramingValid
+          ? failedFraming?.reason ?? 'Enquadramento inadequado.'
+          : warnFraming
+          ? `Aprovado com ressalva (${warnFraming.reason})`
+          : 'Aprovado',
       });
       setStage('preview');
     },
@@ -967,9 +978,11 @@ export function DocumentsScreen() {
             style={[
               styles.verdictDesc,
               {
-                color: pendingPreview.isFramingValid
-                  ? statusColors.pass.accent
-                  : statusColors.fail.accent,
+                color: !pendingPreview.isFramingValid
+                  ? statusColors.fail.accent
+                  : pendingPreview.hasFramingWarning
+                  ? statusColors.warn.accent
+                  : statusColors.pass.accent,
               },
             ]}
           >

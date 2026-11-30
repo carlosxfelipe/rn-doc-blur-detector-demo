@@ -153,6 +153,13 @@ export function AboutScreen() {
             FRAMING_PROFILE_DEFAULTS['id-card'].maxCenterOffsetRatio * 100,
           )}%`}
         </Text>
+        <Text style={[styles.body, { color: colors.muted }]}>
+          Nas telas de validação e coleta da demo, enquadramentos "good" e
+          "warning" são aceitos (ex.: inclinação acima do ideal ou pequeno
+          contato em uma única borda geram apenas ressalva); apenas "poor"
+          (corte severo, múltiplas bordas ou documento muito distante) e
+          "insufficient" bloqueiam o envio.
+        </Text>
       </View>
 
       <View

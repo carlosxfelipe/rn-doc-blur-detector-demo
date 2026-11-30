@@ -38,10 +38,12 @@ import {
 const STATUS_PALETTE = {
   light: {
     pass: { accent: '#15803D', bg: 'rgba(21, 128, 61, 0.12)' },
+    warn: { accent: '#C2410C', bg: 'rgba(194, 65, 12, 0.12)' },
     fail: { accent: '#B91C1C', bg: 'rgba(185, 28, 28, 0.12)' },
   },
   dark: {
     pass: { accent: '#4ADE80', bg: 'rgba(74, 222, 128, 0.16)' },
+    warn: { accent: '#FB923C', bg: 'rgba(251, 146, 60, 0.16)' },
     fail: { accent: '#F87171', bg: 'rgba(248, 113, 113, 0.16)' },
   },
 } as const;
@@ -54,6 +56,7 @@ interface ValidationSummary {
   approved: boolean;
   isBlurValid: boolean;
   isFramingValid: boolean;
+  hasFramingWarning: boolean;
   blurMessage: string;
   framingMessage: string;
 }
@@ -130,9 +133,15 @@ export function ValidationScreen() {
       const isBlurValid = analyzed.summary.status === 'sharp';
       const failedBlur = analyzed.pageAnalyses.find(p => p.status !== 'sharp');
       const failedFraming = analyzed.pageAnalyses.find(
-        p => p.framing && p.framing.status !== 'good',
+        p =>
+          p.framing &&
+          (p.framing.status === 'poor' || p.framing.status === 'insufficient'),
+      )?.framing;
+      const warnFraming = analyzed.pageAnalyses.find(
+        p => p.framing && p.framing.status === 'warning',
       )?.framing;
       const isFramingValid = !failedFraming;
+      const hasFramingWarning = isFramingValid && Boolean(warnFraming);
 
       const fileMetaParts = [
         analyzed.type === 'pdf'
@@ -151,12 +160,15 @@ export function ValidationScreen() {
         approved: isBlurValid && isFramingValid,
         isBlurValid,
         isFramingValid,
+        hasFramingWarning,
         blurMessage: isBlurValid
           ? 'Aprovada'
           : failedBlur?.reason ?? analyzed.summary.label,
-        framingMessage: isFramingValid
-          ? 'Aprovado'
-          : failedFraming?.reason ?? 'Enquadramento inadequado.',
+        framingMessage: !isFramingValid
+          ? failedFraming?.reason ?? 'Enquadramento inadequado.'
+          : warnFraming
+          ? `Aprovado com ressalva (${warnFraming.reason})`
+          : 'Aprovado',
       });
     },
     [],
@@ -482,9 +494,11 @@ export function ValidationScreen() {
               style={[
                 styles.verdictDesc,
                 {
-                  color: validation.isFramingValid
-                    ? statusColors.pass.accent
-                    : statusColors.fail.accent,
+                  color: !validation.isFramingValid
+                    ? statusColors.fail.accent
+                    : validation.hasFramingWarning
+                    ? statusColors.warn.accent
+                    : statusColors.pass.accent,
                 },
               ]}
             >

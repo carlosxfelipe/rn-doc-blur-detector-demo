@@ -175,4 +175,48 @@ describe('analyzeDocumentFraming', () => {
     expect(res.metrics.aspectRatio).toBeGreaterThan(1.25);
     expect(res.metrics.aspectRatio).toBeLessThan(1.7);
   });
+
+  test('accepts naturally angled document (~20°) without rejecting', () => {
+    const img = createBuffer(240, 200, [35, 32, 30]);
+    const rad = (20 * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const halfW = 75;
+    const halfH = 47;
+    for (let y = 0; y < img.height; y++) {
+      for (let x = 0; x < img.width; x++) {
+        const dx = x - 120;
+        const dy = y - 100;
+        const lx = dx * cos + dy * sin;
+        const ly = -dx * sin + dy * cos;
+        if (Math.abs(lx) <= halfW && Math.abs(ly) <= halfH) {
+          const idx = (y * img.width + x) * 4;
+          const inText =
+            Math.abs(lx) < halfW - 8 &&
+            Math.abs(ly) < halfH - 8 &&
+            Math.floor(ly + halfH) % 10 < 3 &&
+            Math.floor(lx + halfW) % 6 < 3;
+          img.data[idx] = inText ? 30 : 220;
+          img.data[idx + 1] = inText ? 30 : 236;
+          img.data[idx + 2] = inText ? 30 : 224;
+          img.data[idx + 3] = 255;
+        }
+      }
+    }
+
+    const res = analyzeDocumentFraming(img, 'id-card');
+    expect(res.status).toBe('good');
+    expect(res.metrics.skewDegrees).toBeGreaterThanOrEqual(16);
+  });
+
+  test('treats minor single-edge contact as warning rather than poor', () => {
+    const img = createBuffer(240, 240, [35, 32, 30]);
+    drawRectWithTextLines(img, 40, 35, 200, 185, [242, 242, 242]);
+    // Only a partial segment of the bottom touches the frame rim
+    drawRectWithTextLines(img, 98, 175, 198, 239, [242, 242, 242]);
+
+    const res = analyzeDocumentFraming(img, 'auto');
+    expect(res.status).not.toBe('poor');
+    expect(res.score).toBeGreaterThanOrEqual(70);
+  });
 });
