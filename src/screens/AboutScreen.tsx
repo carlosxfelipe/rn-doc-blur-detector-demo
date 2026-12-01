@@ -11,6 +11,7 @@ import {
   DEFAULT_LAPLACIAN_CONFIG,
   FRAMING_PROFILE_DEFAULTS,
 } from 'rn-doc-blur-detector';
+import { version as packageVersion } from 'rn-doc-blur-detector/package.json';
 import { DEFAULT_MAX_FILE_SIZE_MB } from 'rn-doc-blur-detector/pdf';
 
 import { Icon } from '../components/Icon';
@@ -56,9 +57,21 @@ export function AboutScreen() {
           { backgroundColor: colors.card, borderColor: colors.border },
         ]}
       >
-        <Text style={[styles.title, { color: colors.text }]}>
-          rn-doc-blur-detector
-        </Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, { color: colors.text }]}>
+            rn-doc-blur-detector
+          </Text>
+          <View
+            style={[
+              styles.versionBadge,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.versionText, { color: colors.primary }]}>
+              {`v${packageVersion}`}
+            </Text>
+          </View>
+        </View>
         <Text style={[styles.body, { color: colors.muted }]}>
           App demo em React Native 0.88.1 (sem Expo) validando o core em
           TypeScript puro para detecção de nitidez e enquadramento de documentos
@@ -193,7 +206,23 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 8,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   title: { fontSize: 16, fontWeight: '700' },
+  versionBadge: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  versionText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   body: { fontSize: 14, lineHeight: 20 },
   row: { fontSize: 14, lineHeight: 20 },
   linkButton: {

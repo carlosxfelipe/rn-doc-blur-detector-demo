@@ -20,6 +20,7 @@ import {
   View,
 } from 'react-native';
 import {
+  type BlurAnalysisMessages,
   DEFAULT_LAPLACIAN_CONFIG,
   type DocumentFramingProfile,
   type NormalizedBoundingBox,
@@ -81,6 +82,15 @@ const DOCUMENT_FRAMING_BY_TYPE: Record<
   cnpj: 'a4',
   comprovante: 'a4',
   contrato: 'a4',
+};
+
+const DOCUMENT_BLUR_MESSAGES: Partial<BlurAnalysisMessages> = {
+  insufficientReason:
+    'Não encontramos texto na imagem. Tente de novo em um lugar com mais luz.',
+  blurryReason:
+    'Não dá para ler o texto. Segure firme o celular e capture outra imagem.',
+  borderlineReason:
+    'Imagem legível, mas pode ficar melhor. Se puder, capture outra imagem.',
 };
 
 interface AttachedDocument {
@@ -292,6 +302,7 @@ export function DocumentsScreen() {
       const analyzed = buildAnalyzedDocument(item, {
         ...DEFAULT_LAPLACIAN_CONFIG,
         locale: 'pt-BR',
+        messages: DOCUMENT_BLUR_MESSAGES,
         framing: DOCUMENT_FRAMING_BY_TYPE[docKey],
       });
 
